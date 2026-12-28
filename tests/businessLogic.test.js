@@ -311,13 +311,13 @@ test('Auth: Login for all roles, Registration (with/without Sponsor ID), and Adm
     assert.ok(loginNew.token);
     assert.equal(loginNew.user.email, 'newcust@test.in');
 
-    // 6. Google Login is disabled (returns 403)
+    // 6. Real Google Login rejects unverified/dummy payloads (no dummy bypass)
     const googleResp = await fetch(`${base}/api/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'googleuser@gmail.com', name: 'Google User' }),
     });
-    assert.equal(googleResp.status, 403);
+    assert.ok([400, 503].includes(googleResp.status));
 
     // 7. Unique Pickup Point Owner Login IDs seeded & Pickup Portal RBAC works
     const p1 = await fetch(`${base}/api/auth/login`, {

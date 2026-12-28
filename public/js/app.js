@@ -5,10 +5,13 @@ import { renderPickupPanel } from './pickupPanel.js';
 
 let currentUser = null;
 let activeTab = 'store';
+let authConfig = { google_enabled: false, google_client_id: null };
+let googleInitialized = false;
 
 async function initApp() {
   updateCartBadge();
   bindGlobalEvents();
+  initGoogleSignIn();
 
   if (getToken()) {
     try {
@@ -175,6 +178,103 @@ function bindGlobalEvents() {
       showToast(err.message, 'error');
     }
   });
+
+  const googleFallbackBtn = document.getElementById('googleFallbackBtn');
+  if (googleFallbackBtn) {
+    googleFallbackBtn.addEventListener('click', () => {
+      if (!authConfig.google_enabled || !authConfig.google_client_id) {
+        showToast('Real Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID in Render Environment / .env.', 'error');
+        return;
+      }
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        mountGoogleButton();
+        window.google.accounts.id.prompt();
+      } else {
+        showToast('Google Sign-In could not load right now. Check your internet connection or use Email/Password login.', 'error');
+      }
+    });
+  }
+}
+
+async function initGoogleSignIn() {
+  try {
+    authConfig = await apiFetch('/api/auth/config');
+  } catch {
+    return;
+  }
+  if (!authConfig.google_enabled || !authConfig.google_client_id) {
+    return;
+  }
+
+  let attempts = 0;
+  const tryMount = () => {
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      mountGoogleButton();
+      return;
+    }
+    attempts += 1;
+    if (attempts < 40) {
+      setTimeout(tryMount, 250);
+    }
+  };
+  tryMount();
+}
+
+function mountGoogleButton() {
+  if (!authConfig.google_client_id || !window.google?.accounts?.id) return;
+  const slot = document.getElementById('googleSdkSlot');
+  const fallbackBtn = document.getElementById('googleFallbackBtn');
+  if (!slot) return;
+
+  if (!googleInitialized) {
+    window.google.accounts.id.initialize({
+      client_id: authConfig.google_client_id,
+      callback: handleGoogleCredential,
+    });
+    googleInitialized = true;
+  }
+
+  const cardWidth = slot.parentElement ? Math.floor(slot.parentElement.clientWidth - 4) : 300;
+  const btnWidth = Math.max(220, Math.min(360, cardWidth || 300));
+  slot.innerHTML = '';
+  slot.classList.remove('hidden');
+  window.google.accounts.id.renderButton(slot, {
+    theme: 'outline',
+    size: 'large',
+    text: 'continue_with',
+    shape: 'pill',
+    width: btnWidth,
+  });
+  if (fallbackBtn) fallbackBtn.classList.add('hidden');
+}
+
+async function handleGoogleCredential(response) {
+  if (!response || !response.credential) {
+    showToast('Google Sign-In was cancelled.', 'error');
+    return;
+  }
+  try {
+    const sponsorInput = document.querySelector('#registerForm input[name="sponsor_code"]');
+    const res = await apiFetch('/api/auth/google', {
+      method: 'POST',
+      timeoutMs: 15000,
+      body: JSON.stringify({
+        id_token: response.credential,
+        portal: 'APP',
+        sponsor_code: sponsorInput ? sponsorInput.value.trim() : '',
+      }),
+    });
+    setToken(res.token);
+    currentUser = res.user;
+    showToast(
+      res.is_new_user
+        ? `Welcome! Registered via Google (${currentUser.member_code})`
+        : `Signed in with Google as ${currentUser.name}`
+    );
+    enterApp(currentUser.role === 'PICKUP_OWNER' ? 'pickup' : 'store');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 function openAuthModal(mode = 'login') {

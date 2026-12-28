@@ -81,8 +81,8 @@ function resolveSponsor(db, sponsorCode) {
  */
 router.get('/config', (req, res) => {
   res.json({
-    google_enabled: false,
-    google_client_id: null,
+    google_enabled: Boolean(config.GOOGLE_CLIENT_ID),
+    google_client_id: config.GOOGLE_CLIENT_ID || null,
     smtp_configured: isSmtpConfigured(),
     otp_expiry_minutes: config.OTP_EXPIRY_MINUTES,
   });
@@ -235,10 +235,112 @@ router.post('/register', (req, res) => {
 
 /**
  * POST /api/auth/google
- * Disabled per client requirement.
+ * Real Google Sign-In using verified Google Identity Services ID token.
  */
-router.post('/google', (req, res) => {
-  return res.status(403).json({ error: 'Google Login is disabled.' });
+router.post('/google', async (req, res) => {
+  try {
+    if (!config.GOOGLE_CLIENT_ID) {
+      return res.status(503).json({
+        error: 'Real Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID in Render Environment (or .env) and restart the server.',
+      });
+    }
+
+    const idToken = String(req.body.id_token || req.body.credential || '').trim();
+    const portal = String(req.body.portal || 'APP').trim().toUpperCase();
+    const sponsorCode = req.body.sponsor_code;
+
+    if (!idToken) {
+      return res.status(400).json({ error: 'Valid Google ID token is required.' });
+    }
+
+    const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`;
+    const verifyRes = await fetch(verifyUrl);
+    if (!verifyRes.ok) {
+      return res.status(401).json({ error: 'Invalid or expired Google Sign-In token. Please try again.' });
+    }
+
+    const payload = await verifyRes.json();
+    const validIssuers = ['https://accounts.google.com', 'accounts.google.com'];
+    if (payload.aud !== config.GOOGLE_CLIENT_ID || !validIssuers.includes(payload.iss)) {
+      return res.status(401).json({ error: 'Google token does not match this application.' });
+    }
+    if (payload.email_verified !== 'true' && payload.email_verified !== true) {
+      return res.status(401).json({ error: 'Your Google email address is not verified.' });
+    }
+
+    const cleanEmail = normalizeEmail(payload.email);
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Google account did not provide a valid email address.' });
+    }
+
+    const googleSub = String(payload.sub || '').trim() || null;
+    const displayName = String(payload.name || cleanEmail.split('@')[0]).trim();
+
+    const db = getDb();
+    let user = db.prepare(`
+      SELECT * FROM users
+      WHERE LOWER(email) = LOWER(?) OR (google_id IS NOT NULL AND google_id = ?)
+    `).get(cleanEmail, googleSub || '');
+
+    if (user) {
+      if (user.is_active === 0) {
+        return res.status(403).json({ error: 'This account has been disabled by Super Admin.' });
+      }
+      if (portal === 'APP' && !['MEMBER', 'PICKUP_OWNER'].includes(user.role)) {
+        return res.status(403).json({
+          error: 'Authorized backend accounts must sign in through their dedicated Admin / Super Admin portal.',
+        });
+      }
+      if (portal === 'PICKUP_OWNER' && user.role !== 'PICKUP_OWNER') {
+        return res.status(403).json({ error: 'Access denied. This portal is restricted to Pickup Point Owner accounts.' });
+      }
+      if (portal === 'ADMIN' && user.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Access denied. This portal is restricted to Admin accounts.' });
+      }
+      if (portal === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
+        return res.status(403).json({ error: 'Access denied. This portal is restricted to Super Admin accounts.' });
+      }
+
+      if (googleSub && !user.google_id) {
+        db.prepare('UPDATE users SET google_id = ? WHERE id = ?').run(googleSub, user.id);
+        user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+      }
+
+      const token = signToken(user);
+      return res.json({ token, user: sanitizeUser(user), is_new_user: false });
+    }
+
+    if (portal !== 'APP') {
+      return res.status(403).json({
+        error: 'No authorized account found for this Google email on this portal.',
+      });
+    }
+
+    const { sponsor, error: sponsorErr } = resolveSponsor(db, sponsorCode);
+    if (sponsorErr) {
+      return res.status(400).json({ error: sponsorErr });
+    }
+
+    const memberCode = generateMemberCode(db);
+    const randomPassHash = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10);
+
+    const result = db.prepare(`
+      INSERT INTO users (member_code, name, email, phone, password_hash, role, sponsor_id, is_active, google_id)
+      VALUES (?, ?, ?, '', ?, 'MEMBER', ?, 1, ?)
+    `).run(memberCode, displayName, cleanEmail, randomPassHash, sponsor ? sponsor.id : null, googleSub);
+
+    const newUser = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(result.lastInsertRowid));
+    const token = signToken(newUser);
+
+    return res.status(201).json({
+      token,
+      user: sanitizeUser(newUser),
+      is_new_user: true,
+      sponsor: sponsor ? { member_code: sponsor.member_code, name: sponsor.name } : null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 /**
