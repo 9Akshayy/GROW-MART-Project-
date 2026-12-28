@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "767743556783",
+    "project_id": "gromart-f0659",
+    "storage_bucket": "gromart-f0659.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:767743556783:android:0e4d2d10a3f62e6994285a",
+        "android_client_info": {
+          "package_name": "com.gromart.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "767743556783-7bs13u2tn8re47bhq402u9ct7u0l466s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAoe5_oRI8D1271ZawHjrxfDnLSds7R0Ok"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "767743556783-7bs13u2tn8re47bhq402u9ct7u0l466s.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

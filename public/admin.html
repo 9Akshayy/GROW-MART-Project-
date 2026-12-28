@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GroMart — Admin Backend Portal</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body data-portal="ADMIN" style="background:#f1f5f9;">
+  <header class="navbar hidden" id="portalHeader" style="background:#0f172a; border-bottom-color:#1e293b; color:#fff;">
+    <div class="brand">
+      <img class="brand-logo" src="/images/gromart-logo-circle.png" alt="GroMart" />
+      <div class="brand-text">
+        <h1 style="color:#fff;">GroMart Admin</h1>
+        <span style="color:#94a3b8;">Authorized Operations Backend</span>
+      </div>
+    </div>
+    <div class="nav-actions" id="portalUserArea"></div>
+  </header>
+
+  <main class="container hidden" id="portalMain"></main>
+
+  <div class="auth-gate open" id="portalLoginView" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#0f766e 100%);">
+    <div class="auth-gate-card" style="max-width:420px; margin:auto;">
+      <div style="text-align:center; margin-bottom:1.25rem;">
+        <img src="/images/gromart-logo-circle.png" alt="GroMart" style="width:68px; height:68px; border-radius:50%; margin-bottom:0.65rem;" />
+        <h3 style="font-size:1.4rem; color:#0f172a;">🛠️ Admin Backend Login</h3>
+        <p class="muted">Authorized GroMart Admin personnel only</p>
+      </div>
+      <form id="portalLoginForm">
+        <div class="icon-input-wrap">
+          <span class="input-icon">👤</span>
+          <input class="form-control icon-input" type="text" name="identifier" required placeholder="Admin Email or Code" autocomplete="username" />
+        </div>
+        <div class="icon-input-wrap">
+          <span class="input-icon">🔒</span>
+          <input class="form-control icon-input" type="password" name="password" id="portalPassInput" required placeholder="Password" autocomplete="current-password" />
+          <button type="button" class="eye-toggle-btn" id="portalTogglePassBtn" aria-label="Show or hide password">👁</button>
+        </div>
+        <button class="auth-submit-btn" type="submit" style="background:#0f172a;">Sign In to Admin Panel</button>
+      </form>
+      <p class="muted" style="text-align:center; margin-top:1rem; font-size:0.76rem;">
+        Unauthorized access attempts are blocked and logged.
+      </p>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+  <script type="module" src="/js/backendPortal.js"></script>
+</body>
+</html>

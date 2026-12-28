@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GroMart — Pickup Point Owner Portal</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body style="background:#f1f5f9;">
+  <header class="navbar hidden" id="pickupPortalHeader" style="background:#065f46; border-bottom-color:#047857; color:#fff;">
+    <div class="brand">
+      <img class="brand-logo" src="/images/gromart-logo-circle.png" alt="GroMart" />
+      <div class="brand-text">
+        <h1 style="color:#fff;">GroMart Pickup Point</h1>
+        <span style="color:#a7f3d0;">Dedicated Pickup Point Owner Panel</span>
+      </div>
+    </div>
+    <div class="nav-actions" id="pickupPortalUserArea"></div>
+  </header>
+
+  <main class="container hidden" id="pickupPortalMain"></main>
+
+  <div class="auth-gate open" id="pickupPortalLoginView" style="background:linear-gradient(135deg,#064e3b 0%,#065f46 55%,#0c831f 100%);">
+    <div class="auth-gate-card" style="max-width:420px; margin:auto;">
+      <div style="text-align:center; margin-bottom:1.25rem;">
+        <img src="/images/gromart-logo-circle.png" alt="GroMart" style="width:68px; height:68px; border-radius:50%; margin-bottom:0.65rem;" />
+        <h3 style="font-size:1.38rem; color:#065f46;">🏪 Pickup Point Owner Login</h3>
+        <p class="muted">Enter your unique Pickup Point Owner Login ID &amp; password</p>
+      </div>
+      <form id="pickupPortalLoginForm">
+        <div class="icon-input-wrap">
+          <span class="input-icon">👤</span>
+          <input class="form-control icon-input" type="text" name="identifier" required placeholder="Login ID (e.g. GM100004 or email)" autocomplete="username" />
+        </div>
+        <div class="icon-input-wrap">
+          <span class="input-icon">🔒</span>
+          <input class="form-control icon-input" type="password" name="password" id="pickupPassInput" required placeholder="Password" autocomplete="current-password" />
+          <button type="button" class="eye-toggle-btn" id="pickupTogglePassBtn" aria-label="Show or hide password">👁</button>
+        </div>
+        <button class="auth-submit-btn" type="submit" style="background:#065f46;">Sign In to Pickup Panel</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+  <script type="module" src="/js/pickupPortal.js"></script>
+</body>
+</html>

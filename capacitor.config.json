@@ -1,0 +1,9 @@
+{
+  "appId": "com.gromart.app",
+  "appName": "GroMart",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}
