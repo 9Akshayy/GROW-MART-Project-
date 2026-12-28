@@ -378,13 +378,22 @@ test('Auth: Login for all roles, Registration (with/without Sponsor ID), and Adm
     assert.equal(goodProfile.user.aadhaar_number, '123456789012');
     assert.equal(goodProfile.user.dob, '1995-05-10');
 
-    // 7. Strict RBAC Portal Separation
+    // 7. Strict RBAC Portal Separation + seamless backend redirect on valid credentials
     const adminOnApp = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'subadmin@gromart.in', password: 'Admin@123', portal: 'APP' }),
-    });
-    assert.equal(adminOnApp.status, 403);
+    }).then((r) => r.json());
+    assert.ok(adminOnApp.token);
+    assert.equal(adminOnApp.redirect_url, '/admin');
+
+    const superOnApp = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'admin@gromart.in', password: 'Admin@123', portal: 'APP' }),
+    }).then((r) => r.json());
+    assert.ok(superOnApp.token);
+    assert.equal(superOnApp.redirect_url, '/superadmin');
 
     const memberOnAdmin = await fetch(`${base}/api/auth/login`, {
       method: 'POST',

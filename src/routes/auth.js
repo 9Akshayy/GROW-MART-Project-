@@ -370,11 +370,6 @@ router.post('/login', (req, res) => {
     }
 
     // Strict portal-level role enforcement
-    if (portal === 'APP' && !['MEMBER', 'PICKUP_OWNER'].includes(user.role)) {
-      return res.status(403).json({
-        error: 'Authorized backend accounts must sign in through their dedicated Admin / Super Admin portal.',
-      });
-    }
     if (portal === 'PICKUP_OWNER' && user.role !== 'PICKUP_OWNER') {
       return res.status(403).json({
         error: 'Access denied. This portal is restricted to Pickup Point Owner accounts.',
@@ -392,7 +387,13 @@ router.post('/login', (req, res) => {
     }
 
     const token = signToken(user);
-    res.json({ token, user: sanitizeUser(user) });
+    const redirectUrl =
+      portal === 'APP' && user.role === 'SUPER_ADMIN'
+        ? '/superadmin'
+        : portal === 'APP' && user.role === 'ADMIN'
+          ? '/admin'
+          : null;
+    res.json({ token, user: sanitizeUser(user), redirect_url: redirectUrl });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

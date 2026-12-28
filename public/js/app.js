@@ -1,4 +1,4 @@
-import { apiFetch, getToken, setToken, showToast, escapeHtml } from './api.js';
+import { apiFetch, getToken, setToken, showToast, escapeHtml, isNativeApp } from './api.js';
 import { renderStorefront, openCartModal, updateCartBadge, setActiveCartUser } from './storefront.js';
 import { renderMemberPanel } from './memberPanel.js';
 import { renderPickupPanel } from './pickupPanel.js';
@@ -147,6 +147,18 @@ function bindGlobalEvents() {
           portal: 'APP',
         }),
       });
+      if (res.user.role === 'SUPER_ADMIN' || res.user.role === 'ADMIN') {
+        const key = res.user.role === 'SUPER_ADMIN' ? 'gromart_superadmin_token' : 'gromart_admin_token';
+        sessionStorage.setItem(key, res.token);
+        localStorage.setItem(key, res.token);
+        const target =
+          res.user.role === 'SUPER_ADMIN'
+            ? (isNativeApp() ? '/superadmin.html' : '/superadmin')
+            : (isNativeApp() ? '/admin.html' : '/admin');
+        showToast(`Welcome, ${res.user.name} (${res.user.role}). Redirecting...`);
+        window.location.href = target;
+        return;
+      }
       setToken(res.token);
       currentUser = res.user;
       showToast(`Signed in as ${currentUser.name} (${currentUser.member_code})`);
