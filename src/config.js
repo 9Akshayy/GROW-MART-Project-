@@ -61,7 +61,9 @@ module.exports = {
 
   // Email OTP & Google Login configuration
   OTP_EXPIRY_MINUTES: 10,
-  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
+  GOOGLE_CLIENT_ID:
+    process.env.GOOGLE_CLIENT_ID ||
+    '767743556783-7bs13u2tn8re47bhq402u9ct7u0l466s.apps.googleusercontent.com',
   SMTP_HOST: process.env.SMTP_HOST || '',
   SMTP_PORT: Number(process.env.SMTP_PORT || 587),
   SMTP_SECURE: process.env.SMTP_SECURE === 'true',
