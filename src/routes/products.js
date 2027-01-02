@@ -12,7 +12,7 @@ const router = express.Router();
  */
 router.get('/', (req, res) => {
   const db = getDb();
-  const { category, search, includeInactive } = req.query;
+  const { category, subcategory, search, includeInactive } = req.query;
 
   let sql = 'SELECT * FROM products WHERE 1=1';
   const params = [];
@@ -24,9 +24,13 @@ router.get('/', (req, res) => {
     sql += ' AND category = ?';
     params.push(category);
   }
+  if (subcategory && subcategory !== 'ALL') {
+    sql += ' AND subcategory = ?';
+    params.push(subcategory);
+  }
   if (search) {
-    sql += ' AND (LOWER(name) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?))';
-    params.push(`%${search}%`, `%${search}%`);
+    sql += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?) OR LOWER(COALESCE(subcategory, '')) LIKE LOWER(?))";
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`);
   }
 
   sql += ' ORDER BY id DESC';
@@ -48,7 +52,7 @@ router.post('/', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), (req, res) => 
       return res.status(400).json({ error: uploadErr.message });
     }
 
-    const { name, category, unit, description, image_url, mrp, rp, stock, is_active } = req.body;
+    const { name, category, subcategory, unit, description, image_url, mrp, rp, stock, is_active } = req.body;
 
     if (!name || !category || !unit || mrp == null || rp == null) {
       return res.status(400).json({ error: 'Name, category, unit, MRP, and RP are required.' });
@@ -63,11 +67,12 @@ router.post('/', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), (req, res) => 
 
     const db = getDb();
     const result = db.prepare(`
-      INSERT INTO products (name, category, unit, description, image_url, mrp, rp, stock, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO products (name, category, subcategory, unit, description, image_url, mrp, rp, stock, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       name.trim(),
       category.trim(),
+      subcategory ? String(subcategory).trim() : '',
       unit.trim(),
       description ? description.trim() : '',
       finalImageUrl,
@@ -100,6 +105,7 @@ router.put('/:id', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), (req, res) =
     const {
       name = existing.name,
       category = existing.category,
+      subcategory = existing.subcategory || '',
       unit = existing.unit,
       description = existing.description,
       image_url = existing.image_url,
@@ -119,12 +125,13 @@ router.put('/:id', authenticate, authorize('ADMIN', 'SUPER_ADMIN'), (req, res) =
 
     db.prepare(`
       UPDATE products
-      SET name = ?, category = ?, unit = ?, description = ?, image_url = ?,
+      SET name = ?, category = ?, subcategory = ?, unit = ?, description = ?, image_url = ?,
           mrp = ?, rp = ?, stock = ?, is_active = ?
       WHERE id = ?
     `).run(
       String(name).trim(),
       String(category).trim(),
+      subcategory ? String(subcategory).trim() : '',
       String(unit).trim(),
       description || '',
       finalImageUrl,

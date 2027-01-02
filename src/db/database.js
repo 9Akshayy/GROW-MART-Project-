@@ -78,6 +78,7 @@ function initSchema(db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       category TEXT NOT NULL,
+      subcategory TEXT,
       unit TEXT NOT NULL,
       description TEXT,
       image_url TEXT,
@@ -238,6 +239,7 @@ function initSchema(db) {
   safeAddColumn('orders', 'delivery_lng REAL');
   safeAddColumn('orders', 'eta_minutes INTEGER');
   safeAddColumn('orders', 'last_location_at TEXT');
+  safeAddColumn('products', 'subcategory TEXT');
 
   // Upgrade existing tables if created with older 7-level / single-admin CHECK constraints
   const usersSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get()?.sql || '';

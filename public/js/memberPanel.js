@@ -59,6 +59,18 @@ async function loadWalletTab(el) {
     const data = await apiFetch('/api/member/wallet');
     const s = data.summary;
     const pct = Math.min(100, Math.round((s.current_month_purchase_inr / s.min_monthly_purchase_inr) * 100));
+    const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+    const paidTds = Number(s.total_tds_deducted_inr || 0);
+    const paidAdmin = Number(s.total_admin_deducted_inr || 0);
+    const paidDeductions = round2(paidTds + paidAdmin);
+    const pendingTds = Number(s.estimated_pending_tds_inr || 0);
+    const pendingAdmin = Number(s.estimated_pending_admin_inr || 0);
+    const pendingDeductions = round2(pendingTds + pendingAdmin);
+    const totalTds = round2(paidTds + pendingTds);
+    const totalAdmin = round2(paidAdmin + pendingAdmin);
+    const totalDeductions = round2(paidDeductions + pendingDeductions);
+    const tdsRate = Number(s.tds_rate_percent || 0) / 100;
+    const adminRate = Number(s.admin_rate_percent || 0) / 100;
 
     el.innerHTML = `
       <div class="grid-stats">
@@ -68,9 +80,15 @@ async function loadWalletTab(el) {
           <div class="stat-sub">Unpaid: ${formatInr(s.unpaid_gross_inr)} &bull; On Hold: ${formatInr(s.held_gross_inr)}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Deductions (TDS & Admin)</div>
-          <div class="stat-value">${formatInr(s.total_tds_deducted_inr + s.total_admin_deducted_inr)}</div>
-          <div class="stat-sub">Current Rate: ${s.tds_rate_percent}% TDS + ${s.admin_rate_percent}% Admin (${s.pan_valid ? 'Valid PAN' : 'Missing/Invalid PAN!'})</div>
+          <div class="stat-label">Deductions (TDS &amp; Admin)</div>
+          <div class="stat-value" style="color:var(--danger);">${formatInr(totalDeductions)}</div>
+          <div class="stat-sub">
+            TDS (${s.tds_rate_percent}%): <strong>${formatInr(totalTds)}</strong> &bull;
+            Admin (${s.admin_rate_percent}%): <strong>${formatInr(totalAdmin)}</strong>
+          </div>
+          <div class="stat-sub">
+            Est. Pending: ${formatInr(pendingDeductions)} &bull; Paid: ${formatInr(paidDeductions)} (${s.pan_valid ? 'Valid PAN' : 'Missing/Invalid PAN!'})
+          </div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Est. Pending Net Balance</div>
@@ -101,10 +119,14 @@ async function loadWalletTab(el) {
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Order #</th><th>Type</th><th>From Member</th><th>Order RP</th><th>Rate</th><th>Amount (INR)</th><th>Status</th></tr>
+              <tr><th>Order #</th><th>Type</th><th>From Member</th><th>Order RP</th><th>Rate</th><th>Gross (INR)</th><th>TDS (${s.tds_rate_percent}%)</th><th>Admin (${s.admin_rate_percent}%)</th><th>Est. Net</th><th>Status</th></tr>
             </thead>
             <tbody>
-              ${data.commissions.length === 0 ? '<tr><td colspan="7" class="muted">No commissions earned yet.</td></tr>' : data.commissions.map((c) => `
+              ${data.commissions.length === 0 ? '<tr><td colspan="10" class="muted">No commissions earned yet.</td></tr>' : data.commissions.map((c) => {
+                const rowTds = round2(c.amount_inr * tdsRate);
+                const rowAdmin = round2(c.amount_inr * adminRate);
+                const rowNet = round2(c.amount_inr - rowTds - rowAdmin);
+                return `
                 <tr>
                   <td><strong>${escapeHtml(c.order_number)}</strong></td>
                   <td><span class="badge badge-blue">${escapeHtml(c.commission_type)}</span></td>
@@ -112,9 +134,13 @@ async function loadWalletTab(el) {
                   <td>${c.order_rp} RP</td>
                   <td>${c.percentage}%</td>
                   <td><strong>${formatInr(c.amount_inr)}</strong></td>
+                  <td style="color:var(--danger);">${c.status === 'PAID' ? '—' : formatInr(rowTds)}</td>
+                  <td style="color:var(--danger);">${c.status === 'PAID' ? '—' : formatInr(rowAdmin)}</td>
+                  <td style="color:var(--primary-dark);"><strong>${c.status === 'PAID' ? 'Paid' : formatInr(rowNet)}</strong></td>
                   <td><span class="badge ${c.status === 'PAID' ? 'badge-green' : c.status === 'ON_HOLD' ? 'badge-red' : 'badge-amber'}">${c.status}</span></td>
                 </tr>
-              `).join('')}
+              `;
+              }).join('')}
             </tbody>
           </table>
         </div>

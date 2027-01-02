@@ -3,6 +3,7 @@ import { apiFetch, showToast, formatInr, escapeHtml } from './api.js';
 let productsCache = [];
 let pickupPointsCache = [];
 let selectedCategory = 'ALL';
+let selectedSubcategory = 'ALL';
 let searchQuery = '';
 let lastStoreContainer = null;
 let offlineModeNotice = '';
@@ -21,16 +22,16 @@ export function setActiveCartUser(userId) {
 }
 
 const FALLBACK_PRODUCTS = [
-  { id: 1, name: 'Royal Basmati Rice', category: 'Grains & Rice', unit: '5 kg', mrp: 550, rp: 120, rp_inr_value: 12, stock: 100, image_url: '/images/products/rice.jpg' },
-  { id: 2, name: 'Cold-Pressed Mustard Oil', category: 'Cooking Oils', unit: '1 L', mrp: 240, rp: 60, rp_inr_value: 6, stock: 120, image_url: '/images/products/oil.jpg' },
-  { id: 3, name: 'Organic Toor Dal', category: 'Pulses & Lentils', unit: '1 kg', mrp: 195, rp: 45, rp_inr_value: 4.5, stock: 150, image_url: '/images/products/dal.jpg' },
-  { id: 4, name: 'Chakki Fresh Whole Wheat Atta', category: 'Flours', unit: '10 kg', mrp: 480, rp: 100, rp_inr_value: 10, stock: 80, image_url: '/images/products/atta.jpg' },
-  { id: 5, name: 'Pure A2 Cow Ghee', category: 'Dairy & Ghee', unit: '500 ml', mrp: 650, rp: 150, rp_inr_value: 15, stock: 60, image_url: '/images/products/ghee.jpg' },
-  { id: 6, name: 'Darjeeling Green Tea', category: 'Beverages', unit: '250 g', mrp: 320, rp: 80, rp_inr_value: 8, stock: 90, image_url: '/images/products/tea.jpg' },
-  { id: 7, name: 'California Almonds', category: 'Dry Fruits', unit: '500 g', mrp: 490, rp: 110, rp_inr_value: 11, stock: 75, image_url: '/images/products/almonds.jpg' },
-  { id: 8, name: 'Salem Turmeric Powder', category: 'Spices', unit: '200 g', mrp: 95, rp: 25, rp_inr_value: 2.5, stock: 200, image_url: '/images/products/turmeric.jpg' },
-  { id: 9, name: 'Wild Forest Honey', category: 'Breakfast & Spreads', unit: '500 g', mrp: 380, rp: 90, rp_inr_value: 9, stock: 85, image_url: '/images/products/honey.jpg' },
-  { id: 10, name: 'Herbal Dishwash Gel', category: 'Home Care', unit: '750 ml', mrp: 160, rp: 40, rp_inr_value: 4, stock: 140, image_url: '/images/products/dishwash.jpg' },
+  { id: 1, name: 'Royal Basmati Rice', category: 'Grains & Rice', subcategory: 'Basmati Rice', unit: '5 kg', mrp: 550, rp: 120, rp_inr_value: 12, stock: 100, image_url: '/images/products/rice.jpg' },
+  { id: 2, name: 'Cold-Pressed Mustard Oil', category: 'Cooking Oils', subcategory: 'Mustard Oil', unit: '1 L', mrp: 240, rp: 60, rp_inr_value: 6, stock: 120, image_url: '/images/products/oil.jpg' },
+  { id: 3, name: 'Organic Toor Dal', category: 'Pulses & Lentils', subcategory: 'Toor Dal', unit: '1 kg', mrp: 195, rp: 45, rp_inr_value: 4.5, stock: 150, image_url: '/images/products/dal.jpg' },
+  { id: 4, name: 'Chakki Fresh Whole Wheat Atta', category: 'Flours', subcategory: 'Wheat Atta', unit: '10 kg', mrp: 480, rp: 100, rp_inr_value: 10, stock: 80, image_url: '/images/products/atta.jpg' },
+  { id: 5, name: 'Pure A2 Cow Ghee', category: 'Dairy & Ghee', subcategory: 'Cow Ghee', unit: '500 ml', mrp: 650, rp: 150, rp_inr_value: 15, stock: 60, image_url: '/images/products/ghee.jpg' },
+  { id: 6, name: 'Darjeeling Green Tea', category: 'Beverages', subcategory: 'Green Tea', unit: '250 g', mrp: 320, rp: 80, rp_inr_value: 8, stock: 90, image_url: '/images/products/tea.jpg' },
+  { id: 7, name: 'California Almonds', category: 'Dry Fruits', subcategory: 'Almonds', unit: '500 g', mrp: 490, rp: 110, rp_inr_value: 11, stock: 75, image_url: '/images/products/almonds.jpg' },
+  { id: 8, name: 'Salem Turmeric Powder', category: 'Spices', subcategory: 'Turmeric & Haldi', unit: '200 g', mrp: 95, rp: 25, rp_inr_value: 2.5, stock: 200, image_url: '/images/products/turmeric.jpg' },
+  { id: 9, name: 'Wild Forest Honey', category: 'Breakfast & Spreads', subcategory: 'Honey', unit: '500 g', mrp: 380, rp: 90, rp_inr_value: 9, stock: 85, image_url: '/images/products/honey.jpg' },
+  { id: 10, name: 'Herbal Dishwash Gel', category: 'Home Care', subcategory: 'Dishwash', unit: '750 ml', mrp: 160, rp: 40, rp_inr_value: 4, stock: 140, image_url: '/images/products/dishwash.jpg' },
 ];
 
 const FALLBACK_PICKUP_POINTS = [
@@ -124,14 +125,23 @@ function adjustCartItem(prod, delta) {
 
 function drawStorefront(container) {
   const categories = ['ALL', ...new Set(productsCache.map((p) => p.category))];
+  const subcategories =
+    selectedCategory === 'ALL'
+      ? []
+      : [...new Set(productsCache.filter((p) => p.category === selectedCategory && p.subcategory).map((p) => p.subcategory))];
   const cart = getCart();
   const cartQtyMap = new Map(cart.map((c) => [c.productId, c.quantity]));
 
   const filtered = productsCache.filter((p) => {
     const catOk = selectedCategory === 'ALL' || p.category === selectedCategory;
+    const subOk = selectedSubcategory === 'ALL' || p.subcategory === selectedSubcategory;
     const q = searchQuery.trim().toLowerCase();
-    const searchOk = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-    return catOk && searchOk;
+    const searchOk =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q) ||
+      (p.subcategory && p.subcategory.toLowerCase().includes(q));
+    return catOk && subOk && searchOk;
   });
 
   container.innerHTML = `
@@ -171,6 +181,17 @@ function drawStorefront(container) {
       `).join('')}
     </div>
 
+    ${subcategories.length > 0 ? `
+      <div class="category-strip" style="margin-top:-0.25rem; margin-bottom:0.85rem;">
+        <button class="cat-pill subcat-pill ${selectedSubcategory === 'ALL' ? 'active' : ''}" data-subcat="ALL" style="font-size:0.74rem; padding:0.28rem 0.65rem;">All ${escapeHtml(selectedCategory)}</button>
+        ${subcategories.map((sc) => `
+          <button class="cat-pill subcat-pill ${sc === selectedSubcategory ? 'active' : ''}" data-subcat="${escapeHtml(sc)}" style="font-size:0.74rem; padding:0.28rem 0.65rem;">
+            ${escapeHtml(sc)}
+          </button>
+        `).join('')}
+      </div>
+    ` : ''}
+
     <div class="product-grid">
       ${filtered.length === 0 ? '<div class="card">No products match your filter.</div>' : filtered.map((p) => {
         const qty = cartQtyMap.get(p.id) || 0;
@@ -181,7 +202,7 @@ function drawStorefront(container) {
               ${p.image_url ? `<img class="product-img" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" loading="lazy" />` : `<div class="product-img" style="display:grid;place-items:center;font-size:2.5rem;">🛒</div>`}
             </div>
             <div class="product-meta-row">
-              <span class="product-badge">${escapeHtml(p.category)}</span>
+              <span class="product-badge">${escapeHtml(p.category)}${p.subcategory ? ` &bull; ${escapeHtml(p.subcategory)}` : ''}</span>
               <span class="price-rp" title="Reward Points">⭐ ${p.rp} RP</span>
             </div>
             <div class="product-title">${escapeHtml(p.name)}</div>
@@ -238,9 +259,17 @@ function drawStorefront(container) {
     }
   });
 
-  container.querySelectorAll('.cat-pill').forEach((btn) => {
+  container.querySelectorAll('.cat-pill:not(.subcat-pill)').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedCategory = btn.dataset.cat;
+      selectedSubcategory = 'ALL';
+      drawStorefront(container);
+    });
+  });
+
+  container.querySelectorAll('.subcat-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedSubcategory = btn.dataset.subcat;
       drawStorefront(container);
     });
   });

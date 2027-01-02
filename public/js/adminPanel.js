@@ -139,9 +139,47 @@ async function loadOverviewTab(el) {
   }
 }
 
+const DEFAULT_CATEGORY_SUBCATEGORIES = {
+  'Grains & Rice': ['Basmati Rice', 'Sona Masoori', 'Brown Rice', 'Kolam Rice', 'Poha & Flattened Rice'],
+  'Cooking Oils': ['Mustard Oil', 'Sunflower Oil', 'Groundnut Oil', 'Olive Oil', 'Coconut Oil'],
+  'Pulses & Lentils': ['Toor Dal', 'Moong Dal', 'Chana Dal', 'Masoor Dal', 'Urad Dal', 'Rajma & Chole'],
+  'Flours': ['Wheat Atta', 'Multigrain Atta', 'Besan', 'Maida', 'Sooji & Rava', 'Rice Flour'],
+  'Dairy & Ghee': ['Cow Ghee', 'Buffalo Ghee', 'Milk', 'Curd & Paneer', 'Butter & Cheese'],
+  'Beverages': ['Green Tea', 'Black Tea', 'Coffee', 'Health Drinks', 'Juices'],
+  'Dry Fruits': ['Almonds', 'Cashews', 'Raisins', 'Walnuts', 'Pistachios', 'Dates'],
+  'Spices': ['Turmeric & Haldi', 'Red Chilli Powder', 'Coriander Powder', 'Garam Masala', 'Whole Spices', 'Salt & Sugar'],
+  'Breakfast & Spreads': ['Honey', 'Oats & Cornflakes', 'Peanut Butter', 'Jam', 'Muesli'],
+  'Snacks & Biscuits': ['Namkeen', 'Biscuits & Cookies', 'Chips & Wafers', 'Instant Noodles'],
+  'Personal Care': ['Soap & Body Wash', 'Shampoo & Hair Oil', 'Toothpaste', 'Skincare'],
+  'Home Care': ['Dishwash', 'Detergent', 'Floor Cleaner', 'Toilet Cleaner', 'Fresheners'],
+  'Fresh Fruits & Vegetables': ['Seasonal Fruits', 'Leafy Vegetables', 'Daily Vegetables'],
+};
+
+const CUSTOM_OPTION_VALUE = '__CUSTOM__';
+
+function buildCategoryMap(products) {
+  const map = {};
+  for (const [cat, subs] of Object.entries(DEFAULT_CATEGORY_SUBCATEGORIES)) {
+    map[cat] = [...subs];
+  }
+  for (const p of products || []) {
+    const cat = String(p.category || '').trim();
+    const sub = String(p.subcategory || '').trim();
+    if (!cat) continue;
+    if (!map[cat]) map[cat] = [];
+    if (sub && !map[cat].includes(sub)) {
+      map[cat].push(sub);
+    }
+  }
+  return map;
+}
+
 async function loadProductsTab(el) {
   try {
     const { products } = await apiFetch('/api/products?includeInactive=1');
+    const categoryMap = buildCategoryMap(products);
+    const categoryNames = Object.keys(categoryMap);
+
     el.innerHTML = `
       <div class="card">
         <h3 style="margin-bottom:0.75rem;" id="prodFormHeading">Add New Grocery Product (Manual MRP & RP)</h3>
@@ -149,7 +187,22 @@ async function loadProductsTab(el) {
           <input type="hidden" name="id" value="" />
           <div class="form-grid">
             <div class="form-group"><label>Product Name *</label><input class="form-control" name="name" required /></div>
-            <div class="form-group"><label>Category *</label><input class="form-control" name="category" required placeholder="e.g. Grains & Rice" /></div>
+            <div class="form-group">
+              <label>Category *</label>
+              <select class="form-control" name="category_select" id="prodCategorySelect" required>
+                <option value="">-- Select Category --</option>
+                ${categoryNames.map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('')}
+                <option value="${CUSTOM_OPTION_VALUE}">+ Add New Category</option>
+              </select>
+              <input class="form-control hidden" name="category_custom" id="prodCategoryCustom" placeholder="Enter new category name" style="margin-top:0.4rem;" />
+            </div>
+            <div class="form-group">
+              <label>Subcategory *</label>
+              <select class="form-control" name="subcategory_select" id="prodSubcategorySelect" required>
+                <option value="">-- Select Category First --</option>
+              </select>
+              <input class="form-control hidden" name="subcategory_custom" id="prodSubcategoryCustom" placeholder="Enter new subcategory name" style="margin-top:0.4rem;" />
+            </div>
             <div class="form-group"><label>Unit / Weight *</label><input class="form-control" name="unit" required placeholder="e.g. 5 kg" /></div>
             <div class="form-group"><label>Manual MRP (₹) *</label><input class="form-control" type="number" step="0.01" min="0" name="mrp" required /></div>
             <div class="form-group"><label>Manual RP (1 RP = ₹0.10) *</label><input class="form-control" type="number" step="0.01" min="0" name="rp" required /></div>
@@ -170,7 +223,7 @@ async function loadProductsTab(el) {
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Image</th><th>Name</th><th>Category</th><th>Unit</th><th>MRP</th><th>RP (INR Val)</th><th>Stock</th><th>Status</th><th>Actions</th></tr>
+              <tr><th>Image</th><th>Name</th><th>Category</th><th>Subcategory</th><th>Unit</th><th>MRP</th><th>RP (INR Val)</th><th>Stock</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
               ${products.map((p) => `
@@ -178,6 +231,7 @@ async function loadProductsTab(el) {
                   <td>${p.image_url ? `<img class="admin-thumb" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" />` : '<span class="muted">—</span>'}</td>
                   <td><strong>${escapeHtml(p.name)}</strong></td>
                   <td>${escapeHtml(p.category)}</td>
+                  <td>${p.subcategory ? escapeHtml(p.subcategory) : '<span class="muted">—</span>'}</td>
                   <td>${escapeHtml(p.unit)}</td>
                   <td>${formatInr(p.mrp)}</td>
                   <td>${p.rp} RP (${formatInr(p.rp_inr_value)})</td>
@@ -197,13 +251,92 @@ async function loadProductsTab(el) {
 
     const form = document.getElementById('adminProductForm');
     const cancelBtn = document.getElementById('prodCancelEditBtn');
+    const catSelect = document.getElementById('prodCategorySelect');
+    const catCustom = document.getElementById('prodCategoryCustom');
+    const subSelect = document.getElementById('prodSubcategorySelect');
+    const subCustom = document.getElementById('prodSubcategoryCustom');
+
+    const syncSubcategoryOptions = (catVal, preferredSub = '') => {
+      if (!catVal) {
+        subSelect.innerHTML = `<option value="">-- Select Category First --</option>`;
+        subCustom.classList.add('hidden');
+        subCustom.required = false;
+        return;
+      }
+      if (catVal === CUSTOM_OPTION_VALUE) {
+        subSelect.innerHTML = `<option value="${CUSTOM_OPTION_VALUE}">+ Add New Subcategory</option>`;
+        subSelect.value = CUSTOM_OPTION_VALUE;
+        subCustom.classList.remove('hidden');
+        subCustom.required = true;
+        subCustom.value = preferredSub || '';
+        return;
+      }
+      const subs = categoryMap[catVal] || [];
+      subSelect.innerHTML = `
+        <option value="">-- Select Subcategory --</option>
+        ${subs.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+        <option value="${CUSTOM_OPTION_VALUE}">+ Add New Subcategory</option>
+      `;
+      if (preferredSub && subs.includes(preferredSub)) {
+        subSelect.value = preferredSub;
+        subCustom.classList.add('hidden');
+        subCustom.required = false;
+        subCustom.value = '';
+      } else if (preferredSub) {
+        subSelect.value = CUSTOM_OPTION_VALUE;
+        subCustom.classList.remove('hidden');
+        subCustom.required = true;
+        subCustom.value = preferredSub;
+      } else {
+        subSelect.value = '';
+        subCustom.classList.add('hidden');
+        subCustom.required = false;
+        subCustom.value = '';
+      }
+    };
+
+    catSelect.addEventListener('change', () => {
+      const val = catSelect.value;
+      if (val === CUSTOM_OPTION_VALUE) {
+        catCustom.classList.remove('hidden');
+        catCustom.required = true;
+      } else {
+        catCustom.classList.add('hidden');
+        catCustom.required = false;
+        catCustom.value = '';
+      }
+      syncSubcategoryOptions(val, '');
+    });
+
+    subSelect.addEventListener('change', () => {
+      if (subSelect.value === CUSTOM_OPTION_VALUE) {
+        subCustom.classList.remove('hidden');
+        subCustom.required = true;
+      } else {
+        subCustom.classList.add('hidden');
+        subCustom.required = false;
+        subCustom.value = '';
+      }
+    });
 
     el.querySelectorAll('.edit-prod-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const p = JSON.parse(btn.dataset.prod);
         form.id.value = p.id;
         form.name.value = p.name;
-        form.category.value = p.category;
+        if (categoryMap[p.category]) {
+          catSelect.value = p.category;
+          catCustom.classList.add('hidden');
+          catCustom.required = false;
+          catCustom.value = '';
+          syncSubcategoryOptions(p.category, p.subcategory || '');
+        } else {
+          catSelect.value = CUSTOM_OPTION_VALUE;
+          catCustom.classList.remove('hidden');
+          catCustom.required = true;
+          catCustom.value = p.category || '';
+          syncSubcategoryOptions(CUSTOM_OPTION_VALUE, p.subcategory || '');
+        }
         form.unit.value = p.unit;
         form.mrp.value = p.mrp;
         form.rp.value = p.rp;
@@ -236,9 +369,26 @@ async function loadProductsTab(el) {
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const finalCategory = catSelect.value === CUSTOM_OPTION_VALUE ? catCustom.value.trim() : catSelect.value.trim();
+      const finalSubcategory = subSelect.value === CUSTOM_OPTION_VALUE ? subCustom.value.trim() : subSelect.value.trim();
+      if (!finalCategory) {
+        showToast('Please select or enter a Category.', 'error');
+        return;
+      }
+      if (!finalSubcategory) {
+        showToast('Please select or enter a Subcategory.', 'error');
+        return;
+      }
+
       const fd = new FormData(form);
       const id = fd.get('id');
       fd.delete('id');
+      fd.delete('category_select');
+      fd.delete('category_custom');
+      fd.delete('subcategory_select');
+      fd.delete('subcategory_custom');
+      fd.set('category', finalCategory);
+      fd.set('subcategory', finalSubcategory);
       if (!fd.get('image') || !fd.get('image').size) {
         fd.delete('image');
       }

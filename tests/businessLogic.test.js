@@ -418,6 +418,65 @@ test('Auth: Login for all roles, Registration (with/without Sponsor ID), and Adm
       headers: { Authorization: `Bearer ${adRes.token}` },
     });
     assert.equal(adminManageAdmins.status, 403);
+
+    // 8. Product Category + Subcategory CRUD & filtering
+    const newProd = await fetch(`${base}/api/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${saRes.token}` },
+      body: JSON.stringify({
+        name: 'Sona Masoori Rice',
+        category: 'Grains & Rice',
+        subcategory: 'Sona Masoori',
+        unit: '5 kg',
+        mrp: 420,
+        rp: 90,
+        stock: 50,
+      }),
+    }).then((r) => r.json());
+    assert.equal(newProd.product.category, 'Grains & Rice');
+    assert.equal(newProd.product.subcategory, 'Sona Masoori');
+
+    const subFiltered = await fetch(
+      `${base}/api/products?category=${encodeURIComponent('Grains & Rice')}&subcategory=${encodeURIComponent('Sona Masoori')}`
+    ).then((r) => r.json());
+    assert.equal(subFiltered.products.length, 1);
+    assert.equal(subFiltered.products[0].name, 'Sona Masoori Rice');
+
+    // 9. Member Wallet exposes estimated pending TDS & Admin deductions clearly
+    const rootLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'root@gromart.in', password: 'Member@123', portal: 'APP' }),
+    }).then((r) => r.json());
+    const ppList = await fetch(`${base}/api/pickup-points`).then((r) => r.json());
+    const priyaLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'priya@gromart.in', password: 'Member@123', portal: 'APP' }),
+    }).then((r) => r.json());
+    const placedOrd = await fetch(`${base}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${priyaLogin.token}` },
+      body: JSON.stringify({
+        pickup_point_id: ppList.pickupPoints[0].id,
+        payment_method: 'ONLINE',
+        items: [{ productId: newProd.product.id, quantity: 2 }],
+      }),
+    }).then((r) => r.json());
+    updateOrderStatus(db, placedOrd.order.id, 'RECEIVED_FROM_ADMIN');
+    updateOrderStatus(db, placedOrd.order.id, 'DELIVERED_TO_CUSTOMER');
+
+    const wallet = await fetch(`${base}/api/member/wallet`, {
+      headers: { Authorization: `Bearer ${rootLogin.token}` },
+    }).then((r) => r.json());
+    assert.ok(wallet.summary.unpaid_gross_inr > 0);
+    assert.ok(wallet.summary.estimated_pending_tds_inr > 0);
+    assert.ok(wallet.summary.estimated_pending_admin_inr > 0);
+    assert.ok(wallet.summary.total_deductions_inr > 0);
+    assert.equal(
+      wallet.summary.estimated_pending_net_inr,
+      Math.round(((wallet.summary.unpaid_gross_inr + wallet.summary.held_gross_inr) - wallet.summary.estimated_pending_deductions_inr + Number.EPSILON) * 100) / 100
+    );
   } finally {
     server.close();
   }

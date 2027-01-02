@@ -15,6 +15,28 @@ const PRODUCT_IMAGE_MAP = [
   ['Herbal Dishwash Gel', '/images/products/dishwash.jpg'],
 ];
 
+const PRODUCT_SUBCATEGORY_MAP = [
+  ['Royal Basmati Rice', 'Basmati Rice'],
+  ['Cold-Pressed Mustard Oil', 'Mustard Oil'],
+  ['Organic Toor Dal', 'Toor Dal'],
+  ['Chakki Fresh Whole Wheat Atta', 'Wheat Atta'],
+  ['Pure A2 Cow Ghee', 'Cow Ghee'],
+  ['Darjeeling Green Tea', 'Green Tea'],
+  ['California Almonds', 'Almonds'],
+  ['Salem Turmeric Powder', 'Turmeric & Haldi'],
+  ['Wild Forest Honey', 'Honey'],
+  ['Herbal Dishwash Gel', 'Dishwash'],
+];
+
+function ensureDefaultProductSubcategories(db) {
+  const upd = db.prepare(
+    "UPDATE products SET subcategory = ? WHERE name = ? AND (subcategory IS NULL OR subcategory = '')"
+  );
+  for (const [name, subcat] of PRODUCT_SUBCATEGORY_MAP) {
+    upd.run(subcat, name);
+  }
+}
+
 function ensureDefaultProductImages(db) {
   const dir = path.join(__dirname, '../../public/images/products');
   if (!fs.existsSync(dir)) {
@@ -101,6 +123,7 @@ function ensureUniquePickupOwners(db) {
 
 function seedDatabase(db) {
   ensureDefaultProductImages(db);
+  ensureDefaultProductSubcategories(db);
   const userCount = db.prepare('SELECT COUNT(*) AS cnt FROM users').get().cnt;
   if (userCount > 0) {
     ensureDeliverySetup(db);
@@ -173,21 +196,21 @@ function seedDatabase(db) {
 
   // 6. Grocery Products (manual MRP & manual RP)
   const insertProduct = db.prepare(`
-    INSERT INTO products (name, category, unit, description, image_url, mrp, rp, stock, is_active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO products (name, category, subcategory, unit, description, image_url, mrp, rp, stock, is_active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
 
   const products = [
-    ['Royal Basmati Rice', 'Grains & Rice', '5 kg', 'Aged long-grain aromatic basmati rice.', '/images/products/rice.jpg', 550, 120, 100],
-    ['Cold-Pressed Mustard Oil', 'Cooking Oils', '1 L', 'Pure kachi ghani mustard oil.', '/images/products/oil.jpg', 240, 60, 120],
-    ['Organic Toor Dal', 'Pulses & Lentils', '1 kg', 'Unpolished farm-fresh pigeon peas.', '/images/products/dal.jpg', 195, 45, 150],
-    ['Chakki Fresh Whole Wheat Atta', 'Flours', '10 kg', '100% MP sharbati whole wheat flour.', '/images/products/atta.jpg', 480, 100, 80],
-    ['Pure A2 Cow Ghee', 'Dairy & Ghee', '500 ml', 'Traditional bilona method A2 ghee.', '/images/products/ghee.jpg', 650, 150, 60],
-    ['Darjeeling Green Tea', 'Beverages', '250 g', 'First-flush antioxidant-rich tea leaves.', '/images/products/tea.jpg', 320, 80, 90],
-    ['California Almonds', 'Dry Fruits', '500 g', 'Crunchy premium raw almonds.', '/images/products/almonds.jpg', 490, 110, 75],
-    ['Salem Turmeric Powder', 'Spices', '200 g', 'High-curcumin pure haldi powder.', '/images/products/turmeric.jpg', 95, 25, 200],
-    ['Wild Forest Honey', 'Breakfast & Spreads', '500 g', '100% pure unprocessed raw honey.', '/images/products/honey.jpg', 380, 90, 85],
-    ['Herbal Dishwash Gel', 'Home Care', '750 ml', 'Lemon-powered gentle utensil cleaner.', '/images/products/dishwash.jpg', 160, 40, 140],
+    ['Royal Basmati Rice', 'Grains & Rice', 'Basmati Rice', '5 kg', 'Aged long-grain aromatic basmati rice.', '/images/products/rice.jpg', 550, 120, 100],
+    ['Cold-Pressed Mustard Oil', 'Cooking Oils', 'Mustard Oil', '1 L', 'Pure kachi ghani mustard oil.', '/images/products/oil.jpg', 240, 60, 120],
+    ['Organic Toor Dal', 'Pulses & Lentils', 'Toor Dal', '1 kg', 'Unpolished farm-fresh pigeon peas.', '/images/products/dal.jpg', 195, 45, 150],
+    ['Chakki Fresh Whole Wheat Atta', 'Flours', 'Wheat Atta', '10 kg', '100% MP sharbati whole wheat flour.', '/images/products/atta.jpg', 480, 100, 80],
+    ['Pure A2 Cow Ghee', 'Dairy & Ghee', 'Cow Ghee', '500 ml', 'Traditional bilona method A2 ghee.', '/images/products/ghee.jpg', 650, 150, 60],
+    ['Darjeeling Green Tea', 'Beverages', 'Green Tea', '250 g', 'First-flush antioxidant-rich tea leaves.', '/images/products/tea.jpg', 320, 80, 90],
+    ['California Almonds', 'Dry Fruits', 'Almonds', '500 g', 'Crunchy premium raw almonds.', '/images/products/almonds.jpg', 490, 110, 75],
+    ['Salem Turmeric Powder', 'Spices', 'Turmeric & Haldi', '200 g', 'High-curcumin pure haldi powder.', '/images/products/turmeric.jpg', 95, 25, 200],
+    ['Wild Forest Honey', 'Breakfast & Spreads', 'Honey', '500 g', '100% pure unprocessed raw honey.', '/images/products/honey.jpg', 380, 90, 85],
+    ['Herbal Dishwash Gel', 'Home Care', 'Dishwash', '750 ml', 'Lemon-powered gentle utensil cleaner.', '/images/products/dishwash.jpg', 160, 40, 140],
   ];
 
   for (const p of products) {

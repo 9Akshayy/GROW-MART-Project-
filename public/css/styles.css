@@ -269,6 +269,10 @@ body {
 
 .product-badge {
   display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.68rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
@@ -300,6 +304,8 @@ body {
 }
 .price-mrp { font-size: 1.05rem; font-weight: 800; color: var(--text); line-height: 1.1; }
 .price-rp {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 0.68rem;
   font-weight: 700;
   background: var(--accent-light);

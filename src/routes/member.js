@@ -98,6 +98,10 @@ router.get('/wallet', authenticate, (req, res) => {
       estimated_pending_net_inr: estimatedPendingNet,
       estimated_pending_tds_inr: estimatedPendingTds,
       estimated_pending_admin_inr: estimatedPendingAdmin,
+      estimated_pending_deductions_inr: roundInr(estimatedPendingTds + estimatedPendingAdmin),
+      total_deductions_inr: roundInr(
+        paidDeductions.total_tds_inr + paidDeductions.total_admin_inr + estimatedPendingTds + estimatedPendingAdmin
+      ),
       tds_rate_percent: roundInr(currentTdsRate * 100),
       admin_rate_percent: roundInr(config.ADMIN_CHARGE_RATE * 100),
       pan_valid: panValid,
